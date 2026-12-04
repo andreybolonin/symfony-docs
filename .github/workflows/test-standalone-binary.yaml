@@ -50,9 +50,25 @@ jobs:
                       -e DATABASE_URL=sqlite:////state/database.sqlite \
                       -v "$PWD/my-app:/app/my-app:ro" -v "$PWD/state:/state" \
                       debian:bookworm-slim /app/my-app php-server --root public --listen :8080
-                  trap 'docker logs symfony-binary-smoke; docker rm -f symfony-binary-smoke' EXIT
-                  curl --fail --retry 10 --retry-connrefused -o response.html -w 'HTTP %{http_code}\n' http://127.0.0.1:8080/en/blog/
+                  trap 'docker inspect --format "{{json .State}}" symfony-binary-smoke; docker logs symfony-binary-smoke; docker rm -f symfony-binary-smoke' EXIT
+                  for attempt in {1..30}; do
+                      if curl --silent --show-error --max-time 5 -o response.html http://127.0.0.1:8080/en/blog/; then
+                          break
+                      fi
+                      if test "$(docker inspect --format "{{.State.Running}}" symfony-binary-smoke)" != true; then
+                          exit 1
+                      fi
+                      sleep 1
+                  done
+                  curl --fail-with-body --max-time 10 -o response.html -w 'HTTP %{http_code}\n' http://127.0.0.1:8080/en/blog/
                   grep -q 'Symfony Demo' response.html
                   asset=$(grep -oE '/assets/[^" ]+\.css' response.html | head -n 1)
                   test -n "$asset"
                   curl --fail -o /dev/null -w 'Asset HTTP %{http_code}\n' "http://127.0.0.1:8080$asset"
+            - name: Save executable when the smoke test fails
+              if: failure() && hashFiles('my-app') != ''
+              uses: actions/upload-artifact@v4
+              with:
+                  name: symfony-executable
+                  path: my-app
+                  retention-days: 2
