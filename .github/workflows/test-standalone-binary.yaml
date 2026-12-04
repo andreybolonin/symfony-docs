@@ -1,12 +1,12 @@
 name: Symfony standalone binary smoke test
 on:
     push:
-        branches: [test/standalone-symfony-binary]
+        branches: [test/standalone-symfony-binary-amd64]
 permissions:
     contents: read
 jobs:
     smoke:
-        runs-on: ubuntu-24.04-arm
+        runs-on: ubuntu-24.04
         timeout-minutes: 30
         steps:
             - uses: actions/checkout@v6
@@ -37,9 +37,9 @@ jobs:
               run: |
                   awk '/^    FROM dunglas\/frankenphp:static-builder-gnu/{copy=1} copy && /^    /{print substr($0,5);next} copy{exit}' deployment.rst > package/static-build.Dockerfile
                   cd package
-                  docker build --platform linux/arm64 --progress plain -t symfony-binary -f static-build.Dockerfile .
-                  container=$(docker create --platform linux/arm64 symfony-binary)
-                  docker cp "$container:/go/src/app/dist/frankenphp-linux-aarch64" ../my-app
+                  docker build --platform linux/amd64 --progress plain -t symfony-binary -f static-build.Dockerfile .
+                  container=$(docker create --platform linux/amd64 symfony-binary)
+                  docker cp "$container:/go/src/app/dist/frankenphp-linux-x86_64" ../my-app
                   docker rm "$container"
                   file ../my-app
             - name: Verify the embedded app and external SQLite database
