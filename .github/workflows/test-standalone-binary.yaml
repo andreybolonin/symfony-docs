@@ -1,0 +1,58 @@
+name: Symfony standalone binary smoke test
+on:
+    push:
+        branches: [test/standalone-symfony-binary]
+permissions:
+    contents: read
+jobs:
+    smoke:
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v6
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.5'
+                  extensions: ctype, dom, iconv, mbstring, pdo_sqlite, xml
+                  coverage: none
+            - name: Prepare Symfony Demo
+              run: |
+                  git init demo
+                  git -C demo fetch --depth 1 https://github.com/symfony/demo.git f42980c690b4bf335fa41bbafdb075bb67b719c2
+                  git -C demo checkout --detach FETCH_HEAD
+                  mkdir package
+                  git -C demo archive HEAD | tar -x -C package
+                  mkdir state
+                  mv package/data/database.sqlite state/
+                  rm -f package/data/database_test.sqlite package/.env.local.demo
+                  cd package
+                  export APP_ENV=prod APP_DEBUG=0
+                  composer install --no-dev --optimize-autoloader --no-scripts --no-interaction
+                  php bin/console importmap:install
+                  php bin/console sass:build
+                  php bin/console asset-map:compile
+                  php bin/console assets:install
+                  rm -rf var/cache
+            - name: Build using the Dockerfile from the docs
+              run: |
+                  awk '/^    FROM dunglas\/frankenphp:static-builder-gnu/{copy=1} copy && /^    /{print substr($0,5);next} copy{exit}' deployment.rst > package/static-build.Dockerfile
+                  cd package
+                  docker build --platform linux/arm64 --progress plain -t symfony-binary -f static-build.Dockerfile .
+                  container=$(docker create --platform linux/arm64 symfony-binary)
+                  docker cp "$container:/go/src/app/dist/frankenphp-linux-aarch64" ../my-app
+                  docker rm "$container"
+                  file ../my-app
+            - name: Verify the embedded app and external SQLite database
+              run: |
+                  docker run -d --name symfony-binary-smoke \
+                      -p 127.0.0.1:8080:8080 \
+                      -e APP_ENV=prod -e APP_DEBUG=0 -e APP_SECRET=smoke-test \
+                      -e DATABASE_URL=sqlite:////state/database.sqlite \
+                      -v "$PWD/my-app:/app/my-app:ro" -v "$PWD/state:/state" \
+                      debian:bookworm-slim /app/my-app php-server --root public --listen :8080
+                  trap 'docker logs symfony-binary-smoke; docker rm -f symfony-binary-smoke' EXIT
+                  curl --fail --retry 10 --retry-connrefused -o response.html -w 'HTTP %{http_code}\n' http://127.0.0.1:8080/en/blog/
+                  grep -q 'Symfony Demo' response.html
+                  asset=$(grep -oE '/assets/[^" ]+\.css' response.html | head -n 1)
+                  test -n "$asset"
+                  curl --fail -o /dev/null -w 'Asset HTTP %{http_code}\n' "http://127.0.0.1:8080$asset"
