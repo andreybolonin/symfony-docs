@@ -167,10 +167,6 @@ Start the web server and use a second terminal to check a route in your applicat
     target machine (for example, ``sqlite:////srv/my-app/database.sqlite``).
     Check the ``/en/blog/`` route to verify that the application can read it.
 
-.. _`FrankenPHP embedding guide`: https://frankenphp.dev/docs/embed/
-.. _`ModernPHP`: https://github.com/andreybolonin/modernphp
-.. _`Symfony Demo`: https://github.com/symfony/demo
-
 .. _common-post-deployment-tasks:
 
 Common Deployment Tasks
@@ -390,3 +386,6 @@ Learn More
 .. _`Upsun`: https://symfony.com/cloud
 .. _`Symfony CLI`: https://symfony.com/download
 .. _`symfony/apache-pack`: https://packagist.org/packages/symfony/apache-pack
+.. _`FrankenPHP embedding guide`: https://frankenphp.dev/docs/embed/
+.. _`ModernPHP`: https://github.com/andreybolonin/modernphp
+.. _`Symfony Demo`: https://github.com/symfony/demo
